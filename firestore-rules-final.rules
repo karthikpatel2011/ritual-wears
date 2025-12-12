@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Products - Allow read for everyone, write only for authenticated users
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+    
+    // Orders - Users can read their own orders, write their own orders
+    match /orders/{orderId} {
+      allow read: if request.auth != null && 
+                     (resource.data.userId == request.auth.uid || 
+                      request.auth.token.email in get(/databases/$(database)/documents/admins).data.emails);
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && 
+                       request.auth.token.email in get(/databases/$(database)/documents/admins).data.emails;
+    }
+    
+    // Admins - Read only for authenticated users, no writes from client
+    match /admins/{adminId} {
+      allow read: if request.auth != null;
+      allow write: if false;  // Only allow writes from Firebase Console or Admin SDK
+    }
+  }
+}
